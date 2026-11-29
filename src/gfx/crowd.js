@@ -81,7 +81,8 @@ function makeMaterial(u) {
   }, u);
 
   const m = new THREE.MeshStandardNodeMaterial();
-  m.positionNode = Fn(() => rotY(pos.toVar().mul(iAnim.y), iPose.w).add(iPose.xyz))();
+  // A hit swells the body a few percent for as long as the flash lasts.
+  m.positionNode = Fn(() => rotY(pos.toVar().mul(iAnim.y.mul(iTint.a.mul(0.07).add(1))), iPose.w).add(iPose.xyz))();
 
   const nWorld = varying(Fn(() => rotY(nor.toVar(), iPose.w))());
   const nView = normalize(cameraViewMatrix.mul(vec4(nWorld, 0)).xyz);
@@ -107,11 +108,16 @@ function makeMaterial(u) {
   m.roughnessNode = mix(abs(aMat.x).add(pores.mul(0.34)).add(blotch.mul(0.16)), float(0.42), iFx.x);
   m.metalnessNode = float(0);
   m.emissiveNode = Fn(() => {
-    const rim = pow(saturate(float(1).sub(dot(nView, positionViewDirection))), 3);
+    const fres = saturate(float(1).sub(dot(nView, positionViewDirection)));
+    const rim = pow(fres, 3);
     const alive = fall.oneMinus();
     const glow = u.glow.mul(aMat.y).mul(sin(time.mul(4).add(iPose.z)).mul(0.25).add(1)).mul(alive);
-    const edge = u.rim.mul(rim).mul(0.07).mul(alive);
-    const hit = vec3(iTint.a.mul(0.5), iTint.a.mul(0.26), iTint.a.mul(0.2));
+    // Rim light in the biome's colour, strongest on the sun side, so dark bodies separate from
+    // dark ground and blood without reading as a cartoon outline.
+    const sunSide = saturate(dot(normalize(nWorld), u.sun)).mul(0.8).add(0.2);
+    const edge = u.rim.mul(u.rimLight).mul(pow(fres, 5)).mul(sunSide).mul(u.rimPower).mul(alive);
+    // Squared so a fresh hit crosses the bloom threshold and the tail fades fast.
+    const hit = vec3(1.5, 1.2, 1.0).mul(iTint.a.mul(iTint.a));
     const ember = vec3(3.0, 0.8, 0.12).mul(iFx.y).mul(smoothstep(0.35, 0.8, sin(positionGeometry.y.mul(19).add(time.mul(9)).add(iPose.x)).mul(0.5).add(0.5)));
     const ice = vec3(0.1, 0.24, 0.42).mul(rim).mul(iFx.x);
     return glow.add(edge).add(hit).add(ember).add(ice);
@@ -181,6 +187,8 @@ export class CrowdLayer {
       rest: uniform(opts.rest ?? 0), squash: uniform(opts.squash ?? 0.8), height: uniform(opts.height ?? 1),
       glow: uniform(new THREE.Color(opts.glow ?? '#ff3a1e').multiplyScalar(opts.glowPower ?? 4)),
       rim: uniform(new THREE.Color(opts.rim ?? '#8fb0d8')),
+      rimPower: uniform(opts.rimPower ?? 0.8),
+      rimLight: stage.look.rim, sun: stage.look.sun,
     };
     this.data = new Float32Array(capacity * STRIDE);
     const g = this.geo = new THREE.InstancedBufferGeometry();

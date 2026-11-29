@@ -31,7 +31,7 @@ export class FX {
     const r = new Rig();
     r.blob([0, 0, 0], [0.5, 0.36, 0.42], { color: '#b03024', color2: '#4a0d0a', rough: 0.25, rings: 4, segs: 6 });
     r.blob([0.26, 0.1, 0.1], [0.26, 0.2, 0.22], { color: '#d9c8b0', rough: 0.4, rings: 3, segs: 5 });
-    this.gibLayer = new CrowdLayer(this.stage, null, r.build(), GIB_MAX, { fallX: TAU, squash: 1, height: 0, bob: 0, sway: 0, hip: 9, glowPower: 0 });
+    this.gibLayer = new CrowdLayer(this.stage, null, r.build(), GIB_MAX, { fallX: TAU, squash: 1, height: 0, bob: 0, sway: 0, hip: 9, glowPower: 0, rim: '#ff8a7a', rimPower: 0.5 });
     this.gibLayer.mesh.castShadow = false;
     this.gibs = [];
     for (let i = 0; i < GIB_MAX; i++) this.gibs.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, t: 0, s: 0, yaw: 0, b: null, on: false });
@@ -76,6 +76,9 @@ export class FX {
     d.stamp(STAMP.drops, x + dx, z + dz, size * 1.5, size * 1.5, rand(TAU), blood.r * 0.8, blood.g * 0.8, blood.b * 0.8, 0.75);
     this.burst(x, z, blood, 8 + Math.floor(scale * 4), 1);
     for (let i = 0; i < gibs; i++) this.gib(x, z, dx, dz, blood, scale);
+    // A brief ring of light on the ground marks the kill, in the colour of what was spilled.
+    const [r, g, b] = blood.spray;
+    this.glow.spawn(x, 0.12, z, 0, 0, 0, 0.16, scale * 1.2, scale * 3.2, r * 4 + 0.4, g * 4 + 0.25, b * 4 + 0.2, 0.9, SPRITE.halo, { flat: true });
   }
 
   burst(x, z, blood, n, power) {
@@ -125,6 +128,8 @@ export class FX {
     this.glow.spawn(x + dx * 0.4, y, z + dz * 0.4, dx * 2, 0, dz * 2, 0.05, 0.3 * power, 0.14, r * 5, g * 4.4, b * 3.6, 1, SPRITE.dot, { stretch: 0.3 });
     // Fast guns fire many puffs a second, so each one has to be fainter or they stack into a glow.
     this.soft.spawn(x, y, z, dx * 3, 0.5, dz * 3, 0.42, 0.24, 0.9 * power, 0.42, 0.4, 0.38, Math.min(0.13, 0.5 / rate), SPRITE.smoke, { drag: 3, spin: rand(-1, 1), rot: rand(TAU) });
+    // The gun lights the ground under it even on tiers with few dynamic lights.
+    this.glow.spawn(x + dx * 0.6, 0.06, z + dz * 0.6, 0, 0, 0, 0.06, 2.2 * power, 3 * power, r * 1.6, g * 1.3, b * 0.9, Math.min(0.55, 2.2 / rate), SPRITE.dot, { flat: true });
     this.stage.flash(x, y + 0.6, z, `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`, 95 * power, 15, 20);
   }
 
@@ -212,6 +217,7 @@ export class FX {
   }
 
   update(dt) {
+    this.decals.tick(dt);
     this.updateGibs(dt);
     this.glow.update(dt, this.landed);
     this.soft.update(dt, this.landed);

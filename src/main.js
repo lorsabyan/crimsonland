@@ -70,6 +70,7 @@ async function main() {
   fx.glow.draw(0, -30, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0); fx.soft.draw(0, -30, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0);
   fx.commit();
   decals.stamp(0, 0, 0, 0.01, 0.01, 0, 0, 0, 0, 0);
+  decals.tick(1);   // compile the drying pass too
   decals.flush();
   stage.snapCamera(0, 0);
   stage.render();

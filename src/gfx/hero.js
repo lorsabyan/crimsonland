@@ -95,7 +95,9 @@ function armsAndGun(cls) {
 
 export class HeroView {
   constructor(stage) {
-    const base = { hip: 0.9, fallX: 1.5, rest: 0.26, squash: 0.92, height: 0, rim: '#ffe7c8' };
+    // A weaker rim than the horde: seen from above, thin limbs are nearly all edge, and a strong
+    // rim washes the soldier out to a pale cut-out.
+    const base = { hip: 0.9, fallX: 1.5, rest: 0.26, squash: 0.92, height: 0, rim: '#ffe7c8', rimPower: 0.45 };
     this.legs = new CrowdLayer(stage, null, legs(), 1, { ...base, bob: 0.05, glow: '#ffc46a', glowPower: 2.5 });
     const upper = { ...base, lean: 0.2, flinch: 0.4, bob: 0.05 };
     this.torso = new CrowdLayer(stage, null, torso(), 1, { ...upper, glow: '#7fe0ff', glowPower: 4 });

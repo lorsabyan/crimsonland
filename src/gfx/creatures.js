@@ -233,13 +233,13 @@ function tyrant() {
 // fallZ: rolls over sideways (PI flips a bug onto its back). rest: lifts the body so it lies on
 // the ground instead of through it. fallRate: 1/seconds to hit the ground.
 export const CREATURES = {
-  shambler: { build: shambler, cap: 280, hip: 0.95, lean: 0.14, lunge: 0.42, flinch: 0.55, bob: 0.05, sway: 0.09, fallX: 1.5, bodyLen: 0.8, rest: 0.27, squash: 0.92, height: 0.7, fallRate: 2, rim: '#d0c8b4', glow: '#ff4a22' },
-  skitter: { build: skitter, cap: 260, hip: 0.3, lean: 0.03, lunge: 0.3, flinch: 0.4, bob: 0.02, sway: 0.02, fallZ: Math.PI, hop: 0.9, rest: 0.72, squash: 1, height: 1, fallRate: 2.6, rim: '#a89878', glow: '#ff8a1e' },
-  ripper: { build: ripper, cap: 160, hip: 0.85, lean: 0.08, lunge: 0.35, flinch: 0.5, bob: 0.08, sway: 0.05, fallZ: Math.PI / 2, hop: 0.25, rest: 0.34, squash: 1, height: 0.9, fallRate: 2.6, rim: '#7fe8e0', glow: '#55ffe6' },
-  brute: { build: brute, cap: 50, grain: 3.4, hip: 0.9, lean: 0.1, lunge: 0.32, flinch: 0.16, bob: 0.08, sway: 0.1, fallX: 1.5, bodyLen: 1, rest: 0.68, squash: 0.9, height: 1.3, fallRate: 1.5, heavy: true, rim: '#ffb890', glow: '#ffc42e' },
-  spitter: { build: spitter, cap: 60, hip: 0.4, lean: 0, lunge: -0.1, flinch: 0.25, bob: 0.03, sway: 0.03, squash: 0.55, height: 1.1, fallRate: 2.2, rim: '#9ca878', glow: '#c4f03a', glowPower: 2.4 },
-  burster: { build: burster, cap: 90, hip: 0.3, lunge: 0, flinch: 0.3, bob: 0.05, sway: 0.03, squash: 0.7, height: 1, noCorpse: true, rim: '#ffa070', glow: '#ff6a1e', glowPower: 5 },
-  brood: { build: brood, cap: 14, grain: 2.6, hip: 0.8, flinch: 0.08, bob: 0.03, sway: 0.02, squash: 0.45, height: 1.4, fallRate: 1.3, heavy: true, rim: '#8c8674', glow: '#c8ec5a', glowPower: 2.2 },
-  nest: { build: nest, cap: 14, grain: 2.8, hip: 2, flinch: 0.04, bob: 0, sway: 0, squash: 0.4, height: 1.2, fallRate: 1.1, heavy: true, rim: '#ffb0a0', glow: '#ffb83a', glowPower: 3 },
-  tyrant: { build: tyrant, cap: 3, grain: 2.2, hip: 1.2, lunge: 0.06, flinch: 0.03, bob: 0.04, sway: 0.02, fallZ: 0.32, rest: 0.1, squash: 0.5, height: 2.4, fallRate: 0.8, heavy: true, rim: '#ff9a80', glow: '#ff4a22', glowPower: 5 },
+  shambler: { build: shambler, cap: 280, hip: 0.95, lean: 0.14, lunge: 0.42, flinch: 0.55, bob: 0.05, sway: 0.09, fallX: 1.5, bodyLen: 0.8, rest: 0.27, squash: 0.92, height: 0.7, fallRate: 2, rim: '#d0c8b4', rimPower: 0.7, glow: '#ff4a22' },
+  skitter: { build: skitter, cap: 260, hip: 0.3, lean: 0.03, lunge: 0.3, flinch: 0.4, bob: 0.02, sway: 0.02, fallZ: Math.PI, hop: 0.9, rest: 0.72, squash: 1, height: 1, fallRate: 2.6, rim: '#a89878', rimPower: 1.1, glow: '#ff8a1e' },
+  ripper: { build: ripper, cap: 160, hip: 0.85, lean: 0.08, lunge: 0.35, flinch: 0.5, bob: 0.08, sway: 0.05, fallZ: Math.PI / 2, hop: 0.25, rest: 0.34, squash: 1, height: 0.9, fallRate: 2.6, rim: '#7fe8e0', rimPower: 0.35, glow: '#55ffe6' },
+  brute: { build: brute, cap: 50, grain: 3.4, hip: 0.9, lean: 0.1, lunge: 0.32, flinch: 0.16, bob: 0.08, sway: 0.1, fallX: 1.5, bodyLen: 1, rest: 0.68, squash: 0.9, height: 1.3, fallRate: 1.5, heavy: true, rim: '#ffb890', rimPower: 0.3, glow: '#ffc42e' },
+  spitter: { build: spitter, cap: 60, hip: 0.4, lean: 0, lunge: -0.1, flinch: 0.25, bob: 0.03, sway: 0.03, squash: 0.55, height: 1.1, fallRate: 2.2, rim: '#9ca878', rimPower: 0.6, glow: '#c4f03a', glowPower: 2.4 },
+  burster: { build: burster, cap: 90, hip: 0.3, lunge: 0, flinch: 0.3, bob: 0.05, sway: 0.03, squash: 0.7, height: 1, noCorpse: true, rim: '#ffa070', rimPower: 0.4, glow: '#ff6a1e', glowPower: 5 },
+  brood: { build: brood, cap: 14, grain: 2.6, hip: 0.8, flinch: 0.08, bob: 0.03, sway: 0.02, squash: 0.45, height: 1.4, fallRate: 1.3, heavy: true, rim: '#8c8674', rimPower: 0.45, glow: '#c8ec5a', glowPower: 2.2 },
+  nest: { build: nest, cap: 14, grain: 2.8, hip: 2, flinch: 0.04, bob: 0, sway: 0, squash: 0.4, height: 1.2, fallRate: 1.1, heavy: true, rim: '#ffb0a0', rimPower: 0.4, glow: '#ffb83a', glowPower: 3 },
+  tyrant: { build: tyrant, cap: 3, grain: 2.2, hip: 1.2, lunge: 0.06, flinch: 0.03, bob: 0.04, sway: 0.02, fallZ: 0.32, rest: 0.1, squash: 0.5, height: 2.4, fallRate: 0.8, heavy: true, rim: '#ff9a80', rimPower: 0.35, glow: '#ff4a22', glowPower: 5 },
 };

@@ -366,8 +366,9 @@ export class Shots {
       const vx = this.vx[i], vz = this.vz[i];
       switch (kind) {
         case K.bullet: case K.split:
-          glow.draw(x, 1.1, z, 0.07, vx * 0.018, 0, vz * 0.018, r * 6, g * 5, b * 4, 1, SPRITE.dot);
-          glow.draw(x, 1.1, z, 0.2, vx * 0.009, 0, vz * 0.009, r * 0.9, g * 0.65, b * 0.4, 0.7, SPRITE.dot);
+          // A white-hot core over a longer, dimmer tail, so tracers read at a glance.
+          glow.draw(x, 1.1, z, 0.1, vx * 0.022, 0, vz * 0.022, r * 7, g * 6, b * 5, 1, SPRITE.dot);
+          glow.draw(x, 1.1, z, 0.24, vx * 0.012, 0, vz * 0.012, r * 1.1, g * 0.75, b * 0.45, 0.75, SPRITE.dot);
           break;
         case K.plasma: {
           const s = this.big[i] ? 3 : 1;

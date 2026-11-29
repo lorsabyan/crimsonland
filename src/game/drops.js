@@ -90,7 +90,9 @@ export class Drops {
       if (!d.on) continue;
       if (d.life < 3 && (d.life * 6) % 1 < 0.35) continue; // blink out
       const [r, g, b] = d.b.col, y = 1.25 + Math.sin(d.t * 2.6) * 0.14, pulse = 1 + Math.sin(d.t * 5) * 0.12;
-      glow.draw(d.x, 0.1, d.z, 2.3 * pulse, 0, 0, 0, r * 0.7, g * 0.7, b * 0.7, 0.8, SPRITE.ring, d.t, 1);
+      // Darken the ground under the ring first, so its colour survives on bright sand and snow.
+      soft.draw(d.x, 0.07, d.z, 3.0, 0, 0, 0, 0, 0, 0, 0.55, SPRITE.dot, 0, 1);
+      glow.draw(d.x, 0.1, d.z, 2.3 * pulse, 0, 0, 0, r * 1.5, g * 1.5, b * 1.5, 1, SPRITE.ring, d.t, 1);
       soft.draw(d.x, y, d.z, 1.75, 0, 0, 0, 0.02, 0.02, 0.02, 0.62, SPRITE.dot);
       soft.draw(d.x, y, d.z, 1.15, 0, 0, 0, r, g, b, 1, SPRITE.iconStart + d.b.index);
     }

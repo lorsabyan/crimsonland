@@ -14,6 +14,15 @@
   (threshold), vignette, film grain, chromatic aberration on damage.
 - Signature: persistent ground layer. Blood, scorch, casings, footprints and corpses are baked
   into a render target and never go away. Wet blood stays glossy and has a raised rim.
+- Blood dries: once a second of game time a full-target blend moves every stain 4.5% toward a dark
+  crust (decals.js). Fresh kills stay bright red on top of an older brown history, and dried stains
+  lose their gloss because wetness is read from stain saturation.
+- Wet glint: a faked highlight on the far rim of each pool (world.js). From this camera a real
+  reflection is only 4% Fresnel, too faint to read.
+- Readability: creatures get a rim in the biome's `rim` colour, strongest on the sun side. The hero's
+  rim is weaker on purpose, because from above thin limbs are mostly edge and wash out.
+- Grade: per-biome split tone (`grade` in biomes.js) after tone mapping. Bloom threshold is 1.05, so
+  lit ground stays out of the bloom.
 - Reference: Crimsonland (top-down horde, perks, weapon drops, blood-soaked ground). Gameplay formula
   follows the original; models, textures, icons and audio are original and procedural.
 

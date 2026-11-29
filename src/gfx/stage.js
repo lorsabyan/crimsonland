@@ -27,6 +27,8 @@ export class Stage {
     this.shockT = 1;
     this.distance = CAM.dist;
     this.shakeScale = 1;
+    // Shared by every creature material: the biome's rim colour and the sun it comes from.
+    this.look = { rim: uniform(new THREE.Color(1, 1, 1)), sun: uniform(new THREE.Vector3(0.5, 0.7, 0.5).normalize()) };
   }
 
   async init() {
@@ -101,10 +103,12 @@ export class Stage {
       hurt: uniform(0), desat: uniform(0), aberration: uniform(0.0006), flash: uniform(0),
       shock: uniform(new THREE.Vector4(0.5, 0.5, 0, 0)), aspect: uniform(1.6),
       tint: uniform(new THREE.Color(1, 1, 1)), vignette: uniform(0.62),
+      gradeLow: uniform(new THREE.Color(1, 1, 1)), gradeHigh: uniform(new THREE.Color(1, 1, 1)), sat: uniform(1),
     };
     const scenePass = pass(scene, camera);
     const color = scenePass.getTextureNode('output');
-    this.bloomPass = bloom(color, 0.62, 0.55, 0.92);
+    // Threshold above 1 so lit ground stays out of the bloom and only effects and eyes glow.
+    this.bloomPass = bloom(color, 0.62, 0.55, 1.05);
 
     const warped = Fn(() => {
       const d = screenUV.sub(u.shock.xy).mul(vec2(u.aspect, 1));
@@ -121,11 +125,14 @@ export class Stage {
     const graded = mix(hdr, vec3(luminance(hdr)), u.desat).mul(u.tint).add(vec3(u.flash));
 
     const toned = renderOutput(vec4(graded, 1));
+    // Per-biome split tone on the display image: one tint for the shadows, another for the lights.
+    const split = toned.rgb.mul(mix(u.gradeLow, u.gradeHigh, smoothstep(0.04, 0.6, luminance(toned.rgb))));
+    const look = mix(vec3(luminance(split)), split, u.sat);
     const edge = smoothstep(0.32, 0.86, screenUV.sub(0.5).mul(vec2(1.08, 1)).length().mul(1.25));
     const vig = mix(1, u.vignette.oneMinus(), edge);
     const hurtEdge = smoothstep(0.2, 0.75, screenUV.sub(0.5).length().mul(1.2)).mul(u.hurt);
     const grain = rand(screenUV.add(time.fract())).sub(0.5).mul(0.028);
-    const out = mix(toned.rgb.mul(vig), vec3(0.34, 0.0, 0.015), hurtEdge.mul(0.82)).add(grain);
+    const out = mix(look.mul(vig), vec3(0.34, 0.0, 0.015), hurtEdge.mul(0.82)).add(grain);
     pipeline.outputNode = vec4(out, 1);
     pipeline.outputColorTransform = false;
   }
@@ -161,6 +168,12 @@ export class Stage {
     this.hemi.intensity = biome.hemi.intensity;
     this.lantern.color.set(biome.lantern);
     this.lanternPower = biome.lanternI;
+    this.look.rim.value.set(biome.rim);
+    this.look.sun.value.copy(this.sunDir);
+    const { grade } = biome;
+    this.u.gradeLow.value.setRGB(...grade.low);
+    this.u.gradeHigh.value.setRGB(...grade.high);
+    this.u.sat.value = grade.sat;
     this.buildEnvironment(biome);
   }
 

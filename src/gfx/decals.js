@@ -2,13 +2,18 @@
 // render target that is never cleared during a run. Colour is stored gamma-encoded (sqrt) and
 // premultiplied, so 8 bits are enough for deep reds without banding.
 import * as THREE from 'three/webgpu';
-import { attribute, positionGeometry, vec2, vec3, vec4, cos, sin, sqrt, texture, uv, mod, floor, Fn, varying } from 'three/tsl';
+import { attribute, positionGeometry, vec2, vec3, vec4, cos, sin, sqrt, texture, uv, mod, floor, Fn, varying, float } from 'three/tsl';
 import { ARENA } from '../config.js';
 
 const CAPACITY = 4096;
 const CELLS = 4;
 export const DECAL_HALF = ARENA + 10;
 const GRID = 128;
+// Blood dries: once a second every stain moves a step toward a dark crust, so fresh kills stay
+// bright on top of an older, darker history. Stored colour is sqrt-encoded, like the stamps.
+const DRY_EVERY = 1;
+const DRY_STEP = 0.045;
+const DRY_CRUST = [0.17, 0.09, 0.06];
 
 export class Decals {
   constructor(stage, atlas, size) {
@@ -30,7 +35,10 @@ export class Decals {
     this.extra = new Float32Array(CAPACITY * 2);
     this.color = new Float32Array(CAPACITY * 4);
     this.buildStampMesh(atlas);
+    this.buildDryPass();
     this.bakers = [];
+    this.dryT = 0;
+    this.dryPending = false;
   }
 
   buildStampMesh(atlas) {
@@ -67,6 +75,31 @@ export class Decals {
     this.mesh = mesh;
   }
 
+  // One quad over the whole target: rgb = rgb * (1 - k) + k * crust * alpha. Alpha is untouched,
+  // so stains never fade away, and the result is still premultiplied.
+  buildDryPass() {
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false });
+    m.blending = THREE.CustomBlending;
+    m.blendEquation = THREE.AddEquation; m.blendEquationAlpha = THREE.AddEquation;
+    m.blendSrc = THREE.DstAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor;
+    m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;
+    m.colorNode = vec4(vec3(...DRY_CRUST).mul(DRY_STEP), 1);
+    m.opacityNode = float(DRY_STEP);
+    const H = DECAL_HALF * 2.2;
+    this.dryScene = new THREE.Scene();
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(H, H), m);
+    quad.frustumCulled = false;
+    this.dryScene.add(quad);
+  }
+
+  // Advance drying by game time, so pauses and menus do not age the ground.
+  tick(dt) {
+    this.dryT += dt;
+    if (this.dryT < DRY_EVERY) return;
+    this.dryT = 0;
+    this.dryPending = true;
+  }
+
   addBaker(bakeMesh) { this.bakers.push(bakeMesh); this.scene.add(bakeMesh.mesh); }
 
   clear() {
@@ -80,6 +113,8 @@ export class Decals {
     renderer.setClearColor(col, al);
     this.blood.fill(0);
     this.count = 0;
+    this.dryT = 0;
+    this.dryPending = false;
   }
 
   stamp(cell, x, z, sx, sy, rot, r, g, b, a, wet = 0) {
@@ -118,7 +153,8 @@ export class Decals {
   flush() {
     let pending = this.count > 0;
     for (const b of this.bakers) if (b.prepare()) pending = true;
-    if (!pending) return;
+    const dry = this.dryPending;
+    if (!pending && !dry) return;
     const g = this.geo;
     g.instanceCount = this.count;
     if (this.count) {
@@ -130,7 +166,9 @@ export class Decals {
     const prev = renderer.getRenderTarget(), autoClear = renderer.autoClear;
     renderer.autoClear = false;
     renderer.setRenderTarget(this.rt);
-    renderer.render(this.scene, this.camera);
+    // Dry first, so whatever lands this frame starts fresh.
+    if (dry) { renderer.render(this.dryScene, this.camera); this.dryPending = false; }
+    if (pending) renderer.render(this.scene, this.camera);
     renderer.setRenderTarget(prev);
     renderer.autoClear = autoClear;
     this.count = 0;

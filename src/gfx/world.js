@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uniform, positionWorld, positionGeometry, positionLocal, vec2, vec3, vec4, float, mix, smoothstep, max, min,
-  normalize, cameraViewMatrix, time, sin, abs, Fn, cos, instanceIndex, fract,
+  normalize, cameraViewMatrix, time, sin, abs, Fn, cos, instanceIndex, fract, pow, dot,
 } from 'three/tsl';
 import { ARENA, OUTER } from '../config.js';
 import { DECAL_HALF } from './decals.js';
@@ -12,6 +12,8 @@ import { Props } from './props.js';
 import { mulberry32, TAU } from '../core/util.js';
 
 const TILE = 15;
+// Tilted far enough that flat pools stay dark and only the sloped rim of a pool lights up.
+const GLINT_H = vec3(0, 1, -0.4).normalize();
 
 export class World {
   constructor(stage, decals, tier) {
@@ -20,7 +22,7 @@ export class World {
     this.tier = tier;
     this.cache = new Map();
     this.u = {
-      lava: uniform(0), bump: uniform(1),
+      lava: uniform(0), bump: uniform(1), glint: uniform(new THREE.Color()),
       grassBase: uniform(new THREE.Color()), grassTip: uniform(new THREE.Color()),
       rockA: uniform(new THREE.Color()), rockB: uniform(new THREE.Color()),
     };
@@ -71,15 +73,20 @@ export class World {
     // Saturated stains are liquid; grey ones (scorch, ash) are dry.
     const hi = max(stain.r, max(stain.g, stain.b)), lo = min(stain.r, min(stain.g, stain.b));
     const wet = smoothstep(0.06, 0.26, hi.sub(lo));
-    g.roughnessNode = mix(mix(noA.b, noB.b, blend), float(0.3), wet.mul(0.9));
+    g.roughnessNode = mix(mix(noA.b, noB.b, blend), float(0.16), wet.mul(0.92));
     g.metalnessNode = float(0);
     const n = mix(noA.xy, noB.xy, blend).mul(2).sub(1).mul(this.u.bump).mul(wet.mul(-0.75).add(1));
-    const gx = stainX.sub(stain.a).mul(5), gz = stainZ.sub(stain.a).mul(5);
+    // Steeper stain edges give pools a raised meniscus.
+    const gx = stainX.sub(stain.a).mul(9), gz = stainZ.sub(stain.a).mul(9);
     const nW = normalize(vec3(n.x.sub(gx), 1, n.y.sub(gz)));
     g.normalNode = normalize(cameraViewMatrix.mul(vec4(nW, 0)).xyz);
     const crack = mix(alA.a, alB.a, blend);
     const pulse = sin(time.mul(1.3).add(positionWorld.x.mul(0.31)).add(positionWorld.z.mul(0.23))).mul(0.3).add(0.8);
-    g.emissiveNode = vec3(2.6, 0.62, 0.09).mul(smoothstep(0.3, 0.8, crack)).mul(this.u.lava).mul(pulse).mul(stain.a.oneMinus()).mul(fade.oneMinus());
+    const lava = vec3(2.6, 0.62, 0.09).mul(smoothstep(0.3, 0.8, crack)).mul(this.u.lava).mul(pulse).mul(stain.a.oneMinus());
+    // Wet glint. Seen from this high camera a liquid mirrors only 4% of the sky, too little to
+    // read, so fake the highlight of a broad light behind the arena on the far rim of each pool.
+    const glint = pow(max(dot(nW, GLINT_H), 0), 160).mul(wet).mul(this.u.glint);
+    g.emissiveNode = lava.add(glint).mul(fade.oneMinus());
 
     const mesh = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(OUTER * 2, OUTER * 2), g);
     mesh.rotation.x = -Math.PI / 2;
@@ -187,6 +194,7 @@ export class World {
     this.tAlbA.value = t.albedo; this.tAlbB.value = t.albedo; this.tAlbM.value = t.albedo;
     this.tNorA.value = t.normal; this.tNorB.value = t.normal;
     this.u.lava.value = biome.lava;
+    this.u.glint.value.set(biome.hemi.sky).multiplyScalar(biome.env * 4);
     this.u.grassBase.value.set(biome.grass.base);
     this.u.grassTip.value.set(biome.grass.tip);
     this.u.rockA.value.set(biome.rock.a);

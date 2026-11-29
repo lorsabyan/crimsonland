@@ -12,6 +12,7 @@ import { BIOMES, BIOME_LIST } from '../data/biomes.js';
 import { rollPerks } from '../data/perks.js';
 import { unlocked } from '../data/unlocks.js';
 import { damp, clamp, pick } from '../core/util.js';
+import { SPRITE } from '../gfx/textures.js';
 
 const levelCost = (level) => Math.round(90 + 55 * Math.pow(level, 1.55));
 
@@ -188,6 +189,7 @@ export class Game {
       this.drops.update(dt, input);
       if (!p.dead) this.director.update(dt);
       this.fx.update(dt);
+      this.fx.ambient(dt, this.stage, this.biome.air);
       if (p.dead && this.phase === 'play') {
         this.phase = 'over';
         this.overT = 0;
@@ -211,6 +213,7 @@ export class Game {
     const p = this.player, s = this.stage, u = s.u;
     this.horde.render();
     this.hero.update(p);
+    if (s.tier.shadow === 0 && !p.dead) this.fx.soft.draw(p.x, 0.05, p.z, 1.5, 0, 0, 0, 0, 0, 0, 0.5, SPRITE.dot, 0, 1);
     this.shots.draw();
     this.drops.draw();
     if (this.timers.shield > 0) {

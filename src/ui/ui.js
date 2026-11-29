@@ -23,6 +23,7 @@ export class UI {
     this.hud = $('hud'); this.menu = $('menu'); this.perks = $('perks'); this.pause = $('pause'); this.over = $('over');
     this.cross = $('cross'); this.touch = $('touch');
     this.last = {};
+    this.prevHp = 0; this.prevScore = 0; this.hitUntil = 0; this.popUntil = 0;
     this.buildHud();
     this.buildFloats();
     this.cards = [];
@@ -39,7 +40,7 @@ export class UI {
       <div class="h-top">
         <div class="vitals">
           <div class="hp-row"><span class="hp-num" data-k="hp">100</span><span class="hp-max" data-k="maxhp">/100</span></div>
-          <div class="bar" data-k="hpbar"><i></i></div>
+          <div class="bar" data-k="hpbar"><b class="ghost" data-k="hpghost"></b><i></i></div>
           <div class="bar xp"><i data-k="xpbar"></i></div>
           <div class="lvl" data-k="lvl"></div>
         </div>
@@ -57,7 +58,7 @@ export class UI {
       <div class="timers" data-k="timers"></div>`;
     this.el = {};
     this.hud.querySelectorAll('[data-k]').forEach((n) => { this.el[n.dataset.k] = n; });
-    this.el.hpfill = this.el.hpbar.firstElementChild;
+    this.el.hpfill = this.el.hpbar.lastElementChild;
     this.el.prompt.addEventListener('click', () => this.game.openPerks());
     this.timerEls = {};
     for (const [k, [label, color]] of Object.entries(TIMER_LABEL)) {
@@ -95,7 +96,16 @@ export class UI {
     const ammoFrac = p.reloading ? 1 - p.reloadT / p.reloadLen : p.ammo / p.clip;
     this.text('hp', Math.max(0, Math.ceil(p.hp)));
     this.text('maxhp', `/${p.maxHp}`);
-    this.el.hpfill.style.transform = `scaleX(${clamp(p.hp / p.maxHp, 0, 1)})`;
+    const hpFrac = clamp(p.hp / p.maxHp, 0, 1);
+    this.el.hpfill.style.transform = `scaleX(${hpFrac})`;
+    // The ghost trails the bar (CSS transition), so a hit shows how much it took.
+    this.set('hpghost', hpFrac, (v) => { this.el.hpghost.style.transform = `scaleX(${v})`; });
+    const now = performance.now();
+    if (p.hp < this.prevHp - 0.01) this.hitUntil = now + 180;
+    if (g.score > this.prevScore) this.popUntil = now + 90;
+    this.prevHp = p.hp; this.prevScore = g.score;
+    this.set('hit', now < this.hitUntil, (v) => this.el.hp.classList.toggle('hit', v));
+    this.set('pop', now < this.popUntil, (v) => this.el.score.classList.toggle('pop', v));
     this.set('low', p.hp / p.maxHp < 0.3, (v) => this.el.hpbar.classList.toggle('low', v));
     const xp = !g.hasPerks ? 0 : (g.score - g.levelFrom) / (g.levelTo - g.levelFrom);
     this.el.xpbar.style.transform = `scaleX(${clamp(xp, 0, 1)})`;

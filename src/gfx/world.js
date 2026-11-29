@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import {
   texture, uniform, positionWorld, positionGeometry, positionLocal, vec2, vec3, vec4, float, mix, smoothstep, max, min,
-  normalize, cameraViewMatrix, time, sin, abs, Fn, cos, instanceIndex, fract, pow, dot,
+  normalize, cameraViewMatrix, time, sin, abs, Fn, cos, instanceIndex, fract, pow, dot, length, mx_noise_float,
 } from 'three/tsl';
 import { ARENA, OUTER } from '../config.js';
 import { DECAL_HALF } from './decals.js';
@@ -14,6 +14,11 @@ import { mulberry32, TAU } from '../core/util.js';
 const TILE = 15;
 // Tilted far enough that flat pools stay dark and only the sloped rim of a pool lights up.
 const GLINT_H = vec3(0, 1, -0.4).normalize();
+// World xz -> decal UV. Render-target v runs from the top of the image, so world +z maps to low v.
+const SPAN = DECAL_HALF * 2;
+const stainUV = (xz) => vec2(xz.x.div(SPAN).add(0.5), float(0.5).sub(xz.y.div(SPAN)));
+// Stains are stored sqrt-encoded and premultiplied; this returns the plain linear colour.
+const stainColor = (s) => { const c = s.rgb.div(max(s.a, 0.02)); return c.mul(c); };
 
 export class World {
   constructor(stage, decals, tier) {
@@ -22,7 +27,7 @@ export class World {
     this.tier = tier;
     this.cache = new Map();
     this.u = {
-      lava: uniform(0), bump: uniform(1), glint: uniform(new THREE.Color()),
+      lava: uniform(0), bump: uniform(1), glint: uniform(new THREE.Color()), clouds: uniform(0),
       grassBase: uniform(new THREE.Color()), grassTip: uniform(new THREE.Color()),
       rockA: uniform(new THREE.Color()), rockB: uniform(new THREE.Color()),
     };
@@ -51,9 +56,7 @@ export class World {
     const noB = this.tNorB = texture(first.normal, uvB);
 
     const rt = this.decals.rt.texture;
-    const span = float(DECAL_HALF * 2);
-    // Render-target v runs from the top of the image, so world +z (image up) maps to low v.
-    const sUv = vec2(positionWorld.x.div(span).add(0.5), float(0.5).sub(positionWorld.z.div(span)));
+    const sUv = stainUV(wp);
     const e = 1.6 / this.decals.size;
     const stain = texture(rt, sUv);
     const stainX = texture(rt, sUv.add(vec2(e, 0))).a;
@@ -64,11 +67,15 @@ export class World {
     const edgeD = max(abs(positionWorld.x), abs(positionWorld.z));
     const fade = smoothstep(float(ARENA + 2), float(ARENA + 12), edgeD);
 
+    // Slow cloud shadows drifting over the arena. Skipped on the low tier, where every ALU counts.
+    const cloud = this.tier.name === 'low' ? float(1)
+      : smoothstep(-0.35, 0.45, mx_noise_float(vec3(wp.mul(0.045).add(vec2(time.mul(0.022), time.mul(0.013))), time.mul(0.012)))).mul(this.u.clouds).add(this.u.clouds.oneMinus());
+
     const g = new THREE.MeshStandardNodeMaterial();
     g.colorNode = Fn(() => {
       const base = mix(alA.rgb, alB.rgb, blend).mul(tone);
       const c = base.sqrt().mul(stain.a.oneMinus()).add(stain.rgb);
-      return c.mul(c).mul(fade.mul(-0.86).add(1));
+      return c.mul(c).mul(fade.mul(-0.86).add(1)).mul(cloud);
     })();
     // Saturated stains are liquid; grey ones (scorch, ash) are dry.
     const hi = max(stain.r, max(stain.g, stain.b)), lo = min(stain.r, min(stain.g, stain.b));
@@ -86,7 +93,10 @@ export class World {
     // Wet glint. Seen from this high camera a liquid mirrors only 4% of the sky, too little to
     // read, so fake the highlight of a broad light behind the arena on the far rim of each pool.
     const glint = pow(max(dot(nW, GLINT_H), 0), 160).mul(wet).mul(this.u.glint);
-    g.emissiveNode = lava.add(glint).mul(fade.oneMinus());
+    // Fresh acid and ichor give off a faint light. As the stain dries toward brown crust its green
+    // falls below its red and the glow goes out by itself.
+    const ooze = stainColor(stain).mul(smoothstep(0, 0.05, stain.g.sub(stain.r).div(max(stain.a, 0.02)))).mul(stain.a).mul(pulse).mul(0.8);
+    g.emissiveNode = lava.add(glint).add(ooze).mul(fade.oneMinus());
 
     const mesh = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(OUTER * 2, OUTER * 2), g);
     mesh.rotation.x = -Math.PI / 2;
@@ -160,13 +170,20 @@ export class World {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setIndex(idx);
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide });
-    const hNorm = positionGeometry.y.div(1.2);
-    m.colorNode = mix(this.u.grassBase, this.u.grassTip, hNorm.mul(hNorm));
+    const hNorm = positionGeometry.y.div(1.2), bend = hNorm.mul(hNorm);
+    // Grass soaks up whatever is spilled under it, most at the root.
+    const under = texture(this.decals.rt.texture, stainUV(positionWorld.xz));
+    m.colorNode = mix(mix(this.u.grassBase, this.u.grassTip, bend), stainColor(under), under.a.mul(hNorm.mul(-0.55).add(1)).mul(0.9));
     m.roughness = 0.82;
+    const player = this.stage.look.player;
     m.positionNode = Fn(() => {
-      const p = positionLocal;
+      const p = positionLocal;   // already instanced, so this is world space
       const w = sin(time.mul(1.7).add(p.x.mul(0.37)).add(p.z.mul(0.29))).mul(0.5).add(cos(time.mul(3.1).add(p.x))).mul(0.11);
-      return vec3(p.x.add(w.mul(hNorm.mul(hNorm))), p.y, p.z.add(w.mul(0.6).mul(hNorm.mul(hNorm))));
+      // Blades lean away from the player and flatten a little underfoot.
+      const away = p.xz.sub(player.xz), dist = length(away);
+      const push = smoothstep(0.2, 1.5, dist).oneMinus().mul(bend);
+      const out = away.div(max(dist, 0.001)).mul(push.mul(0.6));
+      return vec3(p.x.add(w.mul(bend)).add(out.x), p.y.mul(push.mul(-0.35).add(1)), p.z.add(w.mul(0.6).mul(bend)).add(out.y));
     })();
     const count = this.tier.grass;
     const mesh = this.grass = new THREE.InstancedMesh(g, m, count);
@@ -195,6 +212,7 @@ export class World {
     this.tNorA.value = t.normal; this.tNorB.value = t.normal;
     this.u.lava.value = biome.lava;
     this.u.glint.value.set(biome.hemi.sky).multiplyScalar(biome.env * 4);
+    this.u.clouds.value = biome.clouds;
     this.u.grassBase.value.set(biome.grass.base);
     this.u.grassTip.value.set(biome.grass.tip);
     this.u.rockA.value.set(biome.rock.a);

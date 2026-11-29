@@ -27,8 +27,11 @@ export class Stage {
     this.shockT = 1;
     this.distance = CAM.dist;
     this.shakeScale = 1;
-    // Shared by every creature material: the biome's rim colour and the sun it comes from.
-    this.look = { rim: uniform(new THREE.Color(1, 1, 1)), sun: uniform(new THREE.Vector3(0.5, 0.7, 0.5).normalize()) };
+    // Shared by scene materials: the biome's rim colour, the sun it comes from, the player's position.
+    this.look = {
+      rim: uniform(new THREE.Color(1, 1, 1)), sun: uniform(new THREE.Vector3(0.5, 0.7, 0.5).normalize()),
+      player: uniform(new THREE.Vector3()),   // grass parts around it
+    };
   }
 
   async init() {

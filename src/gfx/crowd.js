@@ -117,7 +117,7 @@ function makeMaterial(u) {
     const sunSide = saturate(dot(normalize(nWorld), u.sun)).mul(0.8).add(0.2);
     const edge = u.rim.mul(u.rimLight).mul(pow(fres, 5)).mul(sunSide).mul(u.rimPower).mul(alive);
     // Squared so a fresh hit crosses the bloom threshold and the tail fades fast.
-    const hit = vec3(1.5, 1.2, 1.0).mul(iTint.a.mul(iTint.a));
+    const hit = vec3(1.15, 0.95, 0.8).mul(iTint.a.mul(iTint.a));
     const ember = vec3(3.0, 0.8, 0.12).mul(iFx.y).mul(smoothstep(0.35, 0.8, sin(positionGeometry.y.mul(19).add(time.mul(9)).add(iPose.x)).mul(0.5).add(0.5)));
     const ice = vec3(0.1, 0.24, 0.42).mul(rim).mul(iFx.x);
     return glow.add(edge).add(hit).add(ember).add(ice);

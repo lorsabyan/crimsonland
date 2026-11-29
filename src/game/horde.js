@@ -403,6 +403,8 @@ export class Horde {
 
   render() {
     const layers = this.game.layers, list = this.list;
+    // The low tier has no shadow map, so give each body a soft dark disc to stand on.
+    const blobs = this.game.stage.tier.shadow === 0, soft = this.game.fx.soft;
     for (const l of layers) l.begin();
     for (let k = 0; k < this.count; k++) {
       const i = list[k];
@@ -411,6 +413,7 @@ export class Horde {
       if (dead >= 2) continue;
       const moving = dead > 0 ? 0 : this.frozen[i] > 0 ? 0 : 1;
       const v = Math.sqrt(this.vx[i] * this.vx[i] + this.vz[i] * this.vz[i]);
+      if (blobs && dead === 0) soft.draw(this.x[i], 0.05, this.z[i], this.rad[i] * 2.8, 0, 0, 0, 0, 0, 0, 0.5, SPRITE.dot, 0, 1);
       if (this.elite[i] && dead === 0) this.game.fx.glow.draw(this.x[i], 0.12, this.z[i], this.rad[i] * 3.6, 0, 0, 0, 1.3, 0.12, 0.08, 0.6, SPRITE.ring, 0, 1);
       const s = this.swing[i], lunge = Math.sin(Math.PI * Math.min(1, s * 1.1));
       const windup = this.state[i] === 1 ? 1 : this.state[i] === 2 ? 0.55 : lunge;

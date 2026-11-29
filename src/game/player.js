@@ -239,6 +239,7 @@ export class Player {
   syncLights() {
     const { stage } = this.game;
     stage.lantern.position.set(this.x, 6, this.z);
+    stage.look.player.value.set(this.x, 0, this.z);
     stage.lantern.intensity = this.dead ? 0 : stage.lanternPower * 2.4;
     stage.torch.position.set(this.x + this.aimX * 0.6, 2.4, this.z + this.aimZ * 0.6);
     stage.torch.target.position.set(this.x + this.aimX * 10, 0, this.z + this.aimZ * 10);

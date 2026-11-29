@@ -14,6 +14,36 @@ export const BLOOD = {
 
 const GIB_MAX = 220;
 
+// Ambient air kinds. `life` is the average lifetime, used to hold the live count steady.
+const AIR = {
+  motes: {
+    life: 6.5,
+    spawn(fx, x, z, [r, g, b]) {
+      fx.glow.spawn(x, rand(0.4, 3.6), z, rand(0.25, 0.6), rand(-0.08, 0.12), rand(-0.1, 0.15), rand(5, 8), rand(0.04, 0.07), rand(0.07, 0.11), r, g, b, 1, SPRITE.dot);
+    },
+  },
+  spores: {
+    life: 4.5,
+    spawn(fx, x, z, [r, g, b]) {
+      const a = rand(TAU), s = rand(0.15, 0.45);
+      fx.glow.spawn(x, rand(0.3, 2.4), z, Math.cos(a) * s, rand(0.05, 0.25), Math.sin(a) * s, rand(3, 6), 0.02, rand(0.08, 0.13), r, g, b, 1, SPRITE.dot);
+    },
+  },
+  embers: {
+    life: 3,
+    spawn(fx, x, z, [r, g, b]) {
+      fx.glow.spawn(x, rand(0.05, 0.5), z, rand(-0.35, 0.35), rand(0.6, 1.7), rand(-0.35, 0.35), rand(2, 4), rand(0.05, 0.09), 0.015, r, g, b, 1, SPRITE.dot, { stretch: 0.025, drag: 0.15 });
+    },
+  },
+  snow: {
+    life: 4,
+    spawn(fx, x, z, [r, g, b]) {
+      const y = rand(3, 7), vy = rand(1.1, 1.7);
+      fx.soft.spawn(x, y, z, rand(0.3, 0.7), -vy, rand(0.05, 0.25), y / vy, rand(0.09, 0.16), rand(0.09, 0.16), r, g, b, 0.9, SPRITE.dot);
+    },
+  },
+};
+
 export class FX {
   constructor(stage, decals, spriteAtlas, tier) {
     this.stage = stage;
@@ -25,6 +55,8 @@ export class FX {
     this.buildGibs();
     this.onClink = null;
     this.bloodRed = BLOOD.red;
+    this.scale = k;
+    this.airAcc = 0;
   }
 
   buildGibs() {
@@ -40,6 +72,7 @@ export class FX {
 
   clear() {
     this.glow.clear(); this.soft.clear();
+    this.airAcc = 0;
     for (const g of this.gibs) g.on = false;
   }
 
@@ -214,6 +247,20 @@ export class FX {
     if (Math.random() < 0.3) this.soft.spawn(x, 1, z, rand(-0.5, 0.5), rand(0.8, 1.8), rand(-0.5, 0.5), rand(0.5, 1), 0.7, 1.8, 0.09, 0.08, 0.08, 0.3, SPRITE.smoke, { rot: rand(TAU), spin: rand(-1, 1) });
     if (Math.random() < 0.25) this.glow.spawn(x, 1, z, rand(-2, 2), rand(1, 4), rand(-2, 2), rand(0.3, 0.7), 0.08, 0.03, 3, 1, 0.2, 1, SPRITE.dot, { grav: 4, drag: 1 });
     if (Math.random() < 0.08) this.decals.stamp(STAMP.scorch, x, z, 1.6, 1.6, rand(TAU), 0.012, 0.01, 0.009, 0.5);
+  }
+
+  // Something always moving in the air: dust motes, spores, embers or snow, by biome. Spawned over
+  // the visible ground at a rate that keeps about `count` alive, and kept faint so it never competes
+  // with the horde for attention.
+  ambient(dt, stage, air) {
+    if (!air || dt <= 0) return;
+    const kind = AIR[air.kind];
+    this.airAcc += dt * air.count * this.scale / kind.life;
+    const f = stage.focus, w = stage.viewHalfW * 1.15, h = stage.viewHalfH * 1.15;
+    while (this.airAcc >= 1) {
+      this.airAcc -= 1;
+      kind.spawn(this, f.x + rand(-w, w), f.z + rand(-h, h), air.color);
+    }
   }
 
   update(dt) {

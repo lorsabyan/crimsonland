@@ -23,6 +23,11 @@
   rim is weaker on purpose, because from above thin limbs are mostly edge and wash out.
 - Grade: per-biome split tone (`grade` in biomes.js) after tone mapping. Bloom threshold is 1.05, so
   lit ground stays out of the bloom.
+- Ground life: grass takes the colour of the stain under it and parts around the player; fresh acid
+  and ichor glow until they dry; cloud shadows drift over the arena (`clouds`, off on the low tier).
+- Air: each biome keeps a faint layer of motes, spores, embers or snow alive over the view (`air` in
+  biomes.js, fx.ambient). About 45 to 120 particles, scaled by tier.
+- Low tier has no shadow map, so creatures and the hero stand on a soft dark disc instead.
 - Reference: Crimsonland (top-down horde, perks, weapon drops, blood-soaked ground). Gameplay formula
   follows the original; models, textures, icons and audio are original and procedural.
 
